@@ -1,0 +1,22 @@
+[package]
+name = "encore"
+version = "0.1.0"
+edition = "2021"
+description = "Record once, replay forever — a cross-platform, scriptable keyboard & mouse macro recorder for repetitive work."
+license = "MIT"
+repository = "https://github.com/emptysuns/encore"
+readme = "README.md"
+
+[dependencies]
+arboard = "3.4"
+dirs = "5.0"
+eframe = "0.27.2"
+rdev = { version = "0.5.3", features = ["serialize"] }
+rhai = "1.17"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1
