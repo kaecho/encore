@@ -189,7 +189,7 @@ pub fn build_engine(sh: Arc<Shared>, macros: HashMap<String, Vec<RecordedEvent>>
         engine.register_fn("play", move |name: &str| -> SResult<()> {
             let evs = get_macro(name)?;
             let speed = sh.settings.lock().unwrap().speed;
-            map_play(player::run_events(&sh, &evs, speed, None))
+            map_play(player::run_events(&sh, &evs, speed, None, None))
         });
     }
     {
@@ -226,7 +226,7 @@ pub fn build_engine(sh: Arc<Shared>, macros: HashMap<String, Vec<RecordedEvent>>
             };
             positions.borrow_mut().insert(name.to_string(), end);
             let speed = sh.settings.lock().unwrap().speed;
-            map_play(player::run_events(&sh, &evs[start..end], speed, None))
+            map_play(player::run_events(&sh, &evs[start..end], speed, None, None))
         });
     }
     {
@@ -253,6 +253,17 @@ pub fn build_engine(sh: Arc<Shared>, macros: HashMap<String, Vec<RecordedEvent>>
             sh.settings.lock().unwrap().speed = (speed as f32).clamp(0.05, 20.0);
         });
     }
+
+    // ---- text helpers ----
+    engine.register_fn(
+        "regex_replace",
+        |text: &str, pattern: &str, rep: &str| -> SResult<String> {
+            let re = regex::Regex::new(pattern).map_err(|e| {
+                Box::<EvalAltResult>::from(format!("invalid regex {pattern:?}: {e}"))
+            })?;
+            Ok(re.replace_all(text, rep).into_owned())
+        },
+    );
 
     // ---- files & external commands ----
     {

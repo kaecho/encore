@@ -8,6 +8,7 @@ use crate::shared::{Mode, Shared};
 pub const HK_RECORD: Key = Key::F7;
 pub const HK_STOP: Key = Key::F8;
 pub const HK_MARKER: Key = Key::F9;
+pub const HK_PICK: Key = Key::F10;
 
 /// Start the single global input listener. It routes hotkeys in every mode and
 /// appends events to the buffer while recording. The listener runs for the
@@ -28,6 +29,10 @@ pub fn spawn(shared: Arc<Shared>) {
 }
 
 fn on_event(sh: &Shared, ev: Event) {
+    // Track the pointer in every mode for the F10 position picker.
+    if let EventType::MouseMove { x, y } = ev.event_type {
+        *sh.last_mouse.lock().unwrap() = (x, y);
+    }
     // Hotkeys are handled everywhere and never recorded.
     match ev.event_type {
         EventType::KeyPress(k) if k == HK_RECORD => {
@@ -51,6 +56,16 @@ fn on_event(sh: &Shared, ev: Event) {
         EventType::KeyPress(k) if k == HK_MARKER => {
             if sh.mode() == Mode::Recording {
                 sh.insert_marker();
+            }
+            return;
+        }
+        // F10 while idle: capture the pointer position for scripts/rules.
+        EventType::KeyPress(k) if k == HK_PICK && sh.mode() == Mode::Idle => {
+            let (x, y) = *sh.last_mouse.lock().unwrap();
+            let coords = format!("{}, {}", x.round() as i64, y.round() as i64);
+            match crate::player::clip_set(&coords) {
+                Ok(()) => sh.log(format!("position picked: ({coords}) -> clipboard")),
+                Err(e) => sh.log(format!("position picked: ({coords}) (clipboard: {e})")),
             }
             return;
         }

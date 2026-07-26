@@ -6,6 +6,7 @@ mod library;
 mod listener;
 mod model;
 mod player;
+mod rules;
 mod script;
 mod shared;
 mod ui;
@@ -35,8 +36,15 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
 
+    let first_run = library::is_first_run();
     let settings = library::load_settings();
     let shared = Arc::new(Shared::new(settings));
+    if first_run {
+        match library::install_demos() {
+            Ok(n) => shared.log(format!("first run: installed {n} demo macros")),
+            Err(e) => shared.log(format!("demo install failed: {e}")),
+        }
+    }
     *shared.macros.lock().unwrap() = library::load_all();
     listener::spawn(shared.clone());
 

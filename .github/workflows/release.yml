@@ -50,7 +50,7 @@ jobs:
           dir="encore-${GITHUB_REF_NAME}-${{ matrix.name }}"
           mkdir -p "$dir"
           cp "target/${{ matrix.target }}/release/encore" "$dir/"
-          cp README.md SCRIPTING.md LICENSE "$dir/"
+          cp README.md README.zh-CN.md SCRIPTING.md CHANGELOG.md LICENSE "$dir/"
           cp -r examples "$dir/examples"
           tar czf "$dir.tar.gz" "$dir"
       - name: Package (windows)
@@ -60,7 +60,7 @@ jobs:
           $dir = "encore-$env:GITHUB_REF_NAME-${{ matrix.name }}"
           New-Item -ItemType Directory -Path $dir | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/encore.exe" $dir/
-          Copy-Item README.md,SCRIPTING.md,LICENSE $dir/
+          Copy-Item README.md,README.zh-CN.md,SCRIPTING.md,CHANGELOG.md,LICENSE $dir/
           Copy-Item -Recurse examples "$dir/examples"
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
       - uses: actions/upload-artifact@v4

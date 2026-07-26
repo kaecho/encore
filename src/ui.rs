@@ -7,7 +7,8 @@ use eframe::egui::{self, Color32, RichText};
 use crate::i18n::{self, Tr};
 use crate::library;
 use crate::model::{self, EvKind, Macro};
-use crate::player::{self, Feed, PlayJob};
+use crate::player::{self, PlayJob};
+use crate::rules::{self, Action, Rule, TextOp, Trigger};
 use crate::script;
 use crate::shared::{self, Mode, Shared};
 
@@ -23,6 +24,7 @@ const ACCENT: Color32 = Color32::from_rgb(255, 170, 60);
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Events,
+    Automation,
     Script,
     Help,
 }
@@ -40,6 +42,7 @@ pub struct EncoreApp {
     rename_text: String,
     confirm_clear: bool,
     confirm_delete: Option<String>,
+    applied_dark: Option<bool>,
 }
 
 impl EncoreApp {
@@ -81,6 +84,7 @@ impl EncoreApp {
             rename_text: String::new(),
             confirm_clear: false,
             confirm_delete: None,
+            applied_dark: None,
         }
     }
 
@@ -120,35 +124,48 @@ impl EncoreApp {
         }
     }
 
+    fn snapshot_macros(&self) -> HashMap<String, Vec<model::RecordedEvent>> {
+        let mut macros: HashMap<String, Vec<model::RecordedEvent>> = HashMap::new();
+        for (name, m) in self.sh.macros.lock().unwrap().iter() {
+            macros.insert(name.clone(), m.events.clone());
+        }
+        macros.insert("@rec".into(), self.sh.buffer.lock().unwrap().clone());
+        macros
+    }
+
     fn play_clicked(&self, tr: &Tr) {
         let events = self.sh.buffer.lock().unwrap().clone();
         if events.is_empty() {
             return;
         }
         let s = self.sh.settings.lock().unwrap().clone();
-        let feed = if s.feed_enabled {
+        let rules_active: Vec<Rule> = s.rules.iter().filter(|r| r.enabled).cloned().collect();
+        let uses_data = s.feed_enabled || rules_active.iter().any(|r| r.action.needs_data());
+
+        let mut data_lines: Vec<String> = Vec::new();
+        if uses_data {
+            if s.feed_path.trim().is_empty() {
+                self.sh.log(format!("✘ {}", tr.data_needed_err));
+                return;
+            }
             let path = library::resolve_path(&s.workdir, &s.feed_path);
             match std::fs::read_to_string(&path) {
                 Ok(text) => {
-                    let lines: Vec<String> = text
+                    data_lines = text
                         .lines()
                         .filter(|l| !l.trim().is_empty())
                         .map(|l| l.to_string())
                         .collect();
-                    if lines.is_empty() {
+                    if data_lines.is_empty() {
                         self.sh
-                            .log(format!("✘ feed file has no lines: {}", path.display()));
+                            .log(format!("✘ data file has no lines: {}", path.display()));
                         return;
                     }
                     self.sh.log(format!(
-                        "feed: {} line(s) from {}",
-                        lines.len(),
+                        "data: {} line(s) from {}",
+                        data_lines.len(),
                         path.display()
                     ));
-                    Some(Feed {
-                        lines,
-                        stop_at_end: s.feed_stop_at_end,
-                    })
                 }
                 Err(e) => {
                     self.sh
@@ -156,9 +173,17 @@ impl EncoreApp {
                     return;
                 }
             }
+        }
+
+        let uses_script = rules_active
+            .iter()
+            .any(|r| matches!(r.action, Action::ScriptFn { .. }));
+        let (script_text, macros) = if uses_script {
+            (Some(self.script_text.clone()), self.snapshot_macros())
         } else {
-            None
+            (None, HashMap::new())
         };
+
         player::spawn_play(
             self.sh.clone(),
             PlayJob {
@@ -167,17 +192,18 @@ impl EncoreApp {
                 loops: s.loops,
                 loop_delay_ms: s.loop_delay_ms,
                 countdown_secs: s.countdown_secs,
-                feed,
+                feed_clipboard: s.feed_enabled,
+                cap_loops_to_data: uses_data && s.feed_stop_at_end,
+                rules: rules_active,
+                data_lines,
+                script_text,
+                macros,
             },
         );
     }
 
     fn run_script_clicked(&self) {
-        let mut macros: HashMap<String, Vec<model::RecordedEvent>> = HashMap::new();
-        for (name, m) in self.sh.macros.lock().unwrap().iter() {
-            macros.insert(name.clone(), m.events.clone());
-        }
-        macros.insert("@rec".into(), self.sh.buffer.lock().unwrap().clone());
+        let macros = self.snapshot_macros();
         {
             let mut s = self.sh.settings.lock().unwrap();
             s.last_script_path = self.script_path.clone();
@@ -270,6 +296,15 @@ impl EncoreApp {
                             .weak()
                             .small(),
                     );
+                    let mut s = self.sh.settings.lock().unwrap();
+                    let label = if s.theme_dark {
+                        tr.theme_light
+                    } else {
+                        tr.theme_dark
+                    };
+                    if ui.small_button(label).clicked() {
+                        s.theme_dark = !s.theme_dark;
+                    }
                 });
             });
 
@@ -368,16 +403,23 @@ impl EncoreApp {
                     if ui.small_button(tr.refresh).clicked() {
                         self.refresh_library();
                     }
+                    if ui.small_button(tr.install_demos).clicked() {
+                        match library::install_demos() {
+                            Ok(n) => self.sh.log(format!("installed {n} demo macros")),
+                            Err(e) => self.sh.log(format!("✘ demo install: {e}")),
+                        }
+                        self.refresh_library();
+                    }
                 });
                 ui.separator();
 
-                let items: Vec<(String, usize, u64)> = self
+                let items: Vec<(String, usize, u64, String)> = self
                     .sh
                     .macros
                     .lock()
                     .unwrap()
                     .iter()
-                    .map(|(n, m)| (n.clone(), m.events.len(), m.duration_ms()))
+                    .map(|(n, m)| (n.clone(), m.events.len(), m.duration_ms(), m.notes.clone()))
                     .collect();
 
                 egui::ScrollArea::vertical()
@@ -385,14 +427,18 @@ impl EncoreApp {
                     .max_height(ui.available_height() * 0.45)
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
-                        for (name, n_ev, dur) in &items {
+                        for (name, n_ev, dur, notes) in &items {
                             let selected = self.selected_macro.as_deref() == Some(name.as_str());
                             let label = format!(
                                 "{name}  ({n_ev} {}, {:.1}s)",
                                 tr.events_suffix,
                                 *dur as f64 / 1000.0
                             );
-                            if ui.selectable_label(selected, label).clicked() {
+                            let mut resp = ui.selectable_label(selected, label);
+                            if !notes.trim().is_empty() {
+                                resp = resp.on_hover_text(notes);
+                            }
+                            if resp.clicked() {
                                 self.selected_macro = Some(name.clone());
                                 self.confirm_delete = None;
                             }
@@ -667,6 +713,14 @@ impl EncoreApp {
 
         ui.separator();
 
+        if len == 0 {
+            ui.add_space(40.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new(tr.empty_hint).weak().size(15.0));
+            });
+            return;
+        }
+
         egui::ScrollArea::vertical()
             .id_source("events_scroll")
             .auto_shrink([false, false])
@@ -786,6 +840,263 @@ impl EncoreApp {
                 );
             });
     }
+
+    fn automation_tab(&mut self, ui: &mut egui::Ui, tr: &Tr) {
+        ui.label(RichText::new(tr.rules_hint).weak());
+        ui.horizontal(|ui| {
+            if ui.button(tr.add_rule).clicked() {
+                self.sh.settings.lock().unwrap().rules.push(Rule {
+                    enabled: true,
+                    trigger: rules::default_trigger(2), // after copy
+                    action: rules::default_action(0),   // transform clipboard
+                });
+            }
+            if ui.button(tr.sample_rules).clicked() {
+                let mut s = self.sh.settings.lock().unwrap();
+                s.rules.push(Rule {
+                    enabled: false,
+                    trigger: Trigger::AfterCopy,
+                    action: Action::TransformClipboard {
+                        ops: vec![TextOp::Uppercase],
+                    },
+                });
+                s.rules.push(Rule {
+                    enabled: false,
+                    trigger: Trigger::Marker { name: "m1".into() },
+                    action: Action::TypeDataColumn {
+                        sep: ",".into(),
+                        index: 0,
+                    },
+                });
+                s.rules.push(Rule {
+                    enabled: false,
+                    trigger: Trigger::LoopStart,
+                    action: Action::SetClipboardLine,
+                });
+            }
+            let markers = model::marker_names(&self.sh.buffer.lock().unwrap());
+            if !markers.is_empty() {
+                ui.label(
+                    RichText::new(format!("{} {}", tr.avail_markers, markers.join(", ")))
+                        .weak()
+                        .small(),
+                );
+            }
+        });
+        ui.separator();
+
+        let trig_labels = |tr: &Tr, i: usize| -> &'static str {
+            match i {
+                1 => tr.trig_marker,
+                2 => tr.trig_after_copy,
+                3 => tr.trig_before_paste,
+                _ => tr.trig_loop_start,
+            }
+        };
+        let act_labels = |tr: &Tr, i: usize| -> &'static str {
+            match i {
+                1 => tr.act_clip_line,
+                2 => tr.act_clip_text,
+                3 => tr.act_type_text,
+                4 => tr.act_type_col,
+                5 => tr.act_wait,
+                6 => tr.act_script_fn,
+                _ => tr.act_transform,
+            }
+        };
+        let op_labels = |tr: &Tr, i: usize| -> &'static str {
+            match i {
+                1 => tr.op_regex,
+                2 => tr.op_prefix,
+                3 => tr.op_suffix,
+                4 => tr.op_trim,
+                5 => tr.op_upper,
+                6 => tr.op_lower,
+                _ => tr.op_replace,
+            }
+        };
+
+        egui::ScrollArea::vertical()
+            .id_source("rules_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let mut s = self.sh.settings.lock().unwrap();
+                if s.rules.is_empty() {
+                    ui.add_space(30.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(RichText::new(tr.no_rules_yet).weak());
+                    });
+                    return;
+                }
+                let n = s.rules.len();
+                let mut to_delete: Option<usize> = None;
+                let mut to_swap: Option<(usize, usize)> = None;
+                for i in 0..n {
+                    ui.push_id(i, |ui| {
+                        egui::Frame::group(ui.style()).show(ui, |ui| {
+                            let rule = &mut s.rules[i];
+                            ui.horizontal(|ui| {
+                                ui.checkbox(&mut rule.enabled, "");
+                                ui.label(RichText::new(format!("#{}", i + 1)).strong());
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui.small_button("✕").clicked() {
+                                            to_delete = Some(i);
+                                        }
+                                        if ui.small_button("⬇").clicked() && i + 1 < n {
+                                            to_swap = Some((i, i + 1));
+                                        }
+                                        if ui.small_button("⬆").clicked() && i > 0 {
+                                            to_swap = Some((i - 1, i));
+                                        }
+                                    },
+                                );
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(tr.rule_when).strong());
+                                let mut ti = rules::trigger_index(&rule.trigger);
+                                if egui::ComboBox::from_id_source("trig")
+                                    .selected_text(trig_labels(tr, ti))
+                                    .show_index(ui, &mut ti, 4, |k| trig_labels(tr, k).to_string())
+                                    .changed()
+                                {
+                                    rule.trigger = rules::default_trigger(ti);
+                                }
+                                if let Trigger::Marker { name } = &mut rule.trigger {
+                                    ui.add(
+                                        egui::TextEdit::singleline(name)
+                                            .hint_text(tr.marker_name_hint)
+                                            .desired_width(160.0),
+                                    );
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(tr.rule_do).strong());
+                                let mut ai = rules::action_index(&rule.action);
+                                if egui::ComboBox::from_id_source("act")
+                                    .selected_text(act_labels(tr, ai))
+                                    .show_index(ui, &mut ai, 7, |k| act_labels(tr, k).to_string())
+                                    .changed()
+                                {
+                                    rule.action = rules::default_action(ai);
+                                }
+                                match &mut rule.action {
+                                    Action::SetClipboardLine => {
+                                        ui.label(RichText::new(tr.uses_data_note).weak().small());
+                                    }
+                                    Action::SetClipboardText { text }
+                                    | Action::TypeText { text } => {
+                                        ui.add(
+                                            egui::TextEdit::singleline(text)
+                                                .hint_text(tr.text_hint)
+                                                .desired_width(260.0),
+                                        );
+                                    }
+                                    Action::TypeDataColumn { sep, index } => {
+                                        ui.label(tr.sep_label);
+                                        ui.add(egui::TextEdit::singleline(sep).desired_width(36.0));
+                                        ui.label(tr.col_label);
+                                        ui.add(egui::DragValue::new(index).clamp_range(0..=99));
+                                        ui.label(RichText::new(tr.uses_data_note).weak().small());
+                                    }
+                                    Action::Wait { ms } => {
+                                        ui.add(egui::DragValue::new(ms).clamp_range(0..=600_000));
+                                        ui.label(tr.ms_label);
+                                    }
+                                    Action::ScriptFn { name } => {
+                                        ui.add(
+                                            egui::TextEdit::singleline(name).desired_width(140.0),
+                                        );
+                                        ui.label(RichText::new(tr.fn_hint).weak().small());
+                                    }
+                                    Action::TransformClipboard { .. } => {}
+                                }
+                            });
+                            if let Action::TransformClipboard { ops } = &mut rule.action {
+                                let mut op_delete: Option<usize> = None;
+                                for (j, op) in ops.iter_mut().enumerate() {
+                                    ui.push_id(j, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.add_space(24.0);
+                                            ui.label(RichText::new(format!("{}.", j + 1)).weak());
+                                            let mut oi = rules::op_index(op);
+                                            if egui::ComboBox::from_id_source("op")
+                                                .selected_text(op_labels(tr, oi))
+                                                .show_index(ui, &mut oi, 7, |k| {
+                                                    op_labels(tr, k).to_string()
+                                                })
+                                                .changed()
+                                            {
+                                                *op = rules::default_op(oi);
+                                            }
+                                            match op {
+                                                TextOp::Replace { from, to } => {
+                                                    ui.add(
+                                                        egui::TextEdit::singleline(from)
+                                                            .hint_text(tr.from_hint)
+                                                            .desired_width(140.0),
+                                                    );
+                                                    ui.label("→");
+                                                    ui.add(
+                                                        egui::TextEdit::singleline(to)
+                                                            .hint_text(tr.to_hint)
+                                                            .desired_width(140.0),
+                                                    );
+                                                }
+                                                TextOp::RegexReplace { pattern, to } => {
+                                                    ui.add(
+                                                        egui::TextEdit::singleline(pattern)
+                                                            .hint_text(tr.pattern_hint)
+                                                            .desired_width(140.0),
+                                                    );
+                                                    ui.label("→");
+                                                    ui.add(
+                                                        egui::TextEdit::singleline(to)
+                                                            .hint_text(tr.to_hint)
+                                                            .desired_width(140.0),
+                                                    );
+                                                }
+                                                TextOp::Prefix { text }
+                                                | TextOp::Suffix { text } => {
+                                                    ui.add(
+                                                        egui::TextEdit::singleline(text)
+                                                            .hint_text(tr.text_hint)
+                                                            .desired_width(180.0),
+                                                    );
+                                                }
+                                                TextOp::Trim
+                                                | TextOp::Uppercase
+                                                | TextOp::Lowercase => {}
+                                            }
+                                            if ui.small_button("✕").clicked() {
+                                                op_delete = Some(j);
+                                            }
+                                        });
+                                    });
+                                }
+                                if let Some(j) = op_delete {
+                                    ops.remove(j);
+                                }
+                                ui.horizontal(|ui| {
+                                    ui.add_space(24.0);
+                                    if ui.small_button(tr.add_op).clicked() {
+                                        ops.push(rules::default_op(0));
+                                    }
+                                });
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                }
+                if let Some((a, b)) = to_swap {
+                    s.rules.swap(a, b);
+                }
+                if let Some(i) = to_delete {
+                    s.rules.remove(i);
+                }
+            });
+    }
 }
 
 impl eframe::App for EncoreApp {
@@ -796,18 +1107,30 @@ impl eframe::App for EncoreApp {
         let zh = settings_before.lang_zh && self.font_ok;
         let tr = i18n::tr(zh);
 
+        let dark = settings_before.theme_dark;
+        if self.applied_dark != Some(dark) {
+            ctx.set_visuals(if dark {
+                egui::Visuals::dark()
+            } else {
+                egui::Visuals::light()
+            });
+            self.applied_dark = Some(dark);
+        }
+
         self.top_panel(ctx, tr);
         self.library_panel(ctx, tr);
         self.log_panel(ctx, tr);
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.tab, Tab::Events, tr.tab_events);
+                ui.selectable_value(&mut self.tab, Tab::Automation, tr.tab_automation);
                 ui.selectable_value(&mut self.tab, Tab::Script, tr.tab_script);
                 ui.selectable_value(&mut self.tab, Tab::Help, tr.tab_help);
             });
             ui.separator();
             match self.tab {
                 Tab::Events => self.events_tab(ui, tr),
+                Tab::Automation => self.automation_tab(ui, tr),
                 Tab::Script => self.script_tab(ui, tr),
                 Tab::Help => {
                     egui::ScrollArea::vertical()

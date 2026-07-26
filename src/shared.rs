@@ -51,6 +51,8 @@ pub struct Settings {
     pub lang_zh: bool,
     pub workdir: String,
     pub last_script_path: String,
+    pub theme_dark: bool,
+    pub rules: Vec<crate::rules::Rule>,
 }
 
 impl Default for Settings {
@@ -69,6 +71,8 @@ impl Default for Settings {
             lang_zh: false,
             workdir: String::new(),
             last_script_path: String::new(),
+            theme_dark: true,
+            rules: Vec::new(),
         }
     }
 }
@@ -90,6 +94,8 @@ pub struct Shared {
     pub macros: Mutex<BTreeMap<String, Macro>>,
     pub settings: Mutex<Settings>,
     pub progress: Mutex<Option<PlayProgress>>,
+    /// Last observed pointer position (any mode) — used by the F10 position picker.
+    pub last_mouse: Mutex<(f64, f64)>,
 }
 
 impl Shared {
@@ -109,6 +115,7 @@ impl Shared {
             macros: Mutex::new(BTreeMap::new()),
             settings: Mutex::new(settings),
             progress: Mutex::new(None),
+            last_mouse: Mutex::new((0.0, 0.0)),
         }
     }
 

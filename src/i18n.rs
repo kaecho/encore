@@ -22,6 +22,7 @@ pub struct Tr {
     pub confirm: &'static str,
     pub cancel: &'static str,
     pub tab_events: &'static str,
+    pub tab_automation: &'static str,
     pub tab_script: &'static str,
     pub tab_help: &'static str,
     pub log_title: &'static str,
@@ -60,6 +61,49 @@ pub struct Tr {
     pub ex_markers: &'static str,
     pub ex_pure: &'static str,
     pub ex_csv: &'static str,
+    // automation tab
+    pub rules_hint: &'static str,
+    pub add_rule: &'static str,
+    pub sample_rules: &'static str,
+    pub rule_when: &'static str,
+    pub rule_do: &'static str,
+    pub trig_loop_start: &'static str,
+    pub trig_marker: &'static str,
+    pub trig_after_copy: &'static str,
+    pub trig_before_paste: &'static str,
+    pub marker_name_hint: &'static str,
+    pub act_transform: &'static str,
+    pub act_clip_line: &'static str,
+    pub act_clip_text: &'static str,
+    pub act_type_text: &'static str,
+    pub act_type_col: &'static str,
+    pub act_wait: &'static str,
+    pub act_script_fn: &'static str,
+    pub op_replace: &'static str,
+    pub op_regex: &'static str,
+    pub op_prefix: &'static str,
+    pub op_suffix: &'static str,
+    pub op_trim: &'static str,
+    pub op_upper: &'static str,
+    pub op_lower: &'static str,
+    pub add_op: &'static str,
+    pub from_hint: &'static str,
+    pub to_hint: &'static str,
+    pub pattern_hint: &'static str,
+    pub text_hint: &'static str,
+    pub sep_label: &'static str,
+    pub col_label: &'static str,
+    pub ms_label: &'static str,
+    pub fn_hint: &'static str,
+    pub uses_data_note: &'static str,
+    pub data_needed_err: &'static str,
+    pub avail_markers: &'static str,
+    pub no_rules_yet: &'static str,
+    // misc v0.2
+    pub theme_light: &'static str,
+    pub theme_dark: &'static str,
+    pub install_demos: &'static str,
+    pub empty_hint: &'static str,
     pub help_text: &'static str,
 }
 
@@ -74,7 +118,7 @@ pub const EN: Tr = Tr {
     loops: "loops",
     loop_delay: "loop delay (ms)",
     countdown: "countdown (s)",
-    feed: "Feed clipboard line-by-line from file, one line per loop",
+    feed: "Feed clipboard line-by-line from data file, one line per loop",
     feed_path_hint: "path to data file (one item per line)…",
     feed_stop: "stop when lines run out",
     library: "Macro library",
@@ -86,6 +130,7 @@ pub const EN: Tr = Tr {
     confirm: "confirm?",
     cancel: "cancel",
     tab_events: "Events",
+    tab_automation: "Automation",
     tab_script: "Script",
     tab_help: "Help",
     log_title: "Log",
@@ -124,43 +169,87 @@ pub const EN: Tr = Tr {
     ex_markers: "02 markers (play_to segments)",
     ex_pure: "03 pure scripting (no recording)",
     ex_csv: "04 CSV form filling",
-    help_text: r#"WORKFLOW
-  1. Press F7 (or the Record button) and perform the task once.
-     Press F9 anytime to drop a marker (m1, m2, …) you can script against.
-  2. Press F7 again to stop. Inspect/trim the events in the Events tab.
-  3. Replay: set speed / loops and press Play.
-     For batch jobs, enable "Feed clipboard from file" — each loop gets the
-     next line of your data file in the clipboard, so a recorded Ctrl+V
-     pastes different content every round. No code needed.
-  4. Need more control? Write a script in the Script tab (Rhai language,
-     JavaScript-like). Save recordings to the library first, then drive
-     them from the script.
+    rules_hint: "Rules run during direct playback (the Play button) — no code needed. Encore detects copy/paste chords (Ctrl/Cmd+C/X/V) and markers in your recording and fires matching rules in order.",
+    add_rule: "+ add rule",
+    sample_rules: "add sample rules (disabled)",
+    rule_when: "When",
+    rule_do: "Do",
+    trig_loop_start: "loop starts",
+    trig_marker: "marker reached",
+    trig_after_copy: "after a copy (Ctrl/Cmd+C/X)",
+    trig_before_paste: "before a paste (Ctrl/Cmd+V)",
+    marker_name_hint: "marker name (empty = any)",
+    act_transform: "transform clipboard",
+    act_clip_line: "clipboard = current data line",
+    act_clip_text: "clipboard = fixed text",
+    act_type_text: "type fixed text",
+    act_type_col: "type a data-line column",
+    act_wait: "wait",
+    act_script_fn: "call script function",
+    op_replace: "replace",
+    op_regex: "regex replace",
+    op_prefix: "add prefix",
+    op_suffix: "add suffix",
+    op_trim: "trim whitespace",
+    op_upper: "UPPERCASE",
+    op_lower: "lowercase",
+    add_op: "+ add step",
+    from_hint: "find…",
+    to_hint: "replace with…",
+    pattern_hint: "regex pattern…",
+    text_hint: "text…",
+    sep_label: "separator",
+    col_label: "column #",
+    ms_label: "ms",
+    fn_hint: "define `fn name() { … }` in the Script tab",
+    uses_data_note: "uses the data file configured above",
+    data_needed_err: "a rule (or the clipboard feed) needs a data file — set the path in the top bar first",
+    avail_markers: "markers in buffer:",
+    no_rules_yet: "No rules yet. Click \"+ add rule\". Example: When [after a copy] Do [transform clipboard: replace A → B] — replayed pastes come out rewritten.",
+    theme_light: "Light",
+    theme_dark: "Dark",
+    install_demos: "install demos",
+    empty_hint: "Buffer is empty.\n\nPress F7 and perform your task once to record it,\nor load a demo-* macro from the library on the left.",
+    help_text: r#"GETTING STARTED (no code required)
+  1. Press F7 and perform the task once. Press F9 anytime to drop a
+     marker (m1, m2, …). Press F7 again to stop.
+  2. Check the Events tab; delete slips, compress mouse moves.
+  3. Set speed / loops, press Play. F8 stops everything, always.
+  4. Batch work: enable the clipboard feed in the top bar — every loop
+     puts the next line of your data file into the clipboard, so a
+     recorded Ctrl+V pastes different content each round.
+  5. Automation tab: rules like "after a copy → transform clipboard
+     (replace / regex / prefix / case)" rewrite copied text mid-replay,
+     or type CSV columns at markers — all configured with the mouse.
+
+DEMOS
+  The library ships with keyboard-only demo macros that replay on any
+  machine: demo-typing, demo-copy-paste, demo-duplicate-line. Try:
+  select some text in an editor, add rule "after a copy → transform
+  clipboard: UPPERCASE", then play demo-copy-paste.
 
 HOTKEYS (global)
-  F7  start/stop recording        F9  insert marker while recording
-  F8  panic stop — aborts recording, playback and scripts
+  F7  start/stop recording      F9   insert marker while recording
+  F8  panic stop (everything)   F10  copy pointer position (while idle)
 
-SCRIPT API (full reference: SCRIPTING.md in the repo)
-  play(name)                 replay a macro ("@rec" = current buffer)
-  rewind(name)               reset the play_to cursor
-  play_to(name, "m1"|"end")  play up to & incl. a marker, then return
-  set_clipboard(s) / get_clipboard() / paste() / type_text(s)
-  press("ctrl+shift+a")  key_down/key_up("k")
-  click(x, y[, "right"])  double_click(x, y)  move_mouse(x, y)
-  mouse_down/mouse_up("left")  wheel([dx,] dy)
-  sleep(ms)  set_speed(x)  log(v)  print(v)
-  read_lines(path)  read_file(path)  write_file(path, s)  run_cmd(s)
-  macros()  markers(name)
+SCRIPTING (full reference: SCRIPTING.md)
+  play(name)  rewind(name)  play_to(name, "m1"|"end")   ("@rec" = buffer)
+  set_clipboard(s)  get_clipboard()  paste()  type_text(s)
+  press("ctrl+shift+a")  key_down/key_up("k")  click(x, y[, "right"])
+  double_click(x, y)  move_mouse(x, y)  mouse_down/mouse_up("left")
+  wheel([dx,] dy)  sleep(ms)  set_speed(x)  log(v)
+  read_lines(p)  read_file(p)  write_file(p, s)  run_cmd(s)
+  regex_replace(text, pattern, rep)  macros()  markers(name)
+  Rules can call script functions: define `fn my_fn() { … }` in the
+  Script tab and pick "call script function" in a rule.
 
 NOTES
-  · Playback injects real input — keep your hands off during a run; F8 stops.
+  · Playback injects real input — hands off during a run; F8 stops.
   · Coordinates are absolute screen pixels: same screen layout on replay.
-  · type_text() works via clipboard+paste, so it handles CJK & any layout,
-    but it overwrites the clipboard.
-  · macOS: F7–F9 may need the Fn key or "Use F1, F2… as standard function
-    keys" enabled; grant Accessibility permission on first run.
-  · Windows: apps running as administrator only accept injected input if
-    Encore also runs as administrator."#,
+  · type_text() works via clipboard+paste (handles CJK, any layout) but
+    overwrites the clipboard.
+  · macOS: F7–F10 may need the Fn key; grant Accessibility permission.
+  · Windows: elevated target apps need Encore elevated too."#,
 };
 
 pub const ZH: Tr = Tr {
@@ -174,7 +263,7 @@ pub const ZH: Tr = Tr {
     loops: "循环次数",
     loop_delay: "循环间隔 (ms)",
     countdown: "倒计时 (秒)",
-    feed: "循环时把文件内容按行喂给剪贴板（每循环一行）",
+    feed: "循环时把数据文件按行喂给剪贴板（每循环一行）",
     feed_path_hint: "数据文件路径（一行一条）…",
     feed_stop: "行用完即停",
     library: "宏库",
@@ -186,6 +275,7 @@ pub const ZH: Tr = Tr {
     confirm: "确认？",
     cancel: "取消",
     tab_events: "事件列表",
+    tab_automation: "自动化",
     tab_script: "脚本",
     tab_help: "帮助",
     log_title: "日志",
@@ -224,40 +314,85 @@ pub const ZH: Tr = Tr {
     ex_markers: "02 标记分段（play_to 插入自定义逻辑）",
     ex_pure: "03 纯脚本驱动（不用录制）",
     ex_csv: "04 CSV 批量填表",
-    help_text: r#"使用流程
-  1. 按 F7（或点录制按钮），把要自动化的操作做一遍。
-     录制途中随时按 F9 插入标记（m1、m2…），之后脚本可以精确定位到标记。
-  2. 再按 F7 停止。可在「事件列表」里检查、删除多余事件。
-  3. 回放：设置速度/循环次数后点回放。
-     批量作业不用写代码：勾选「按行喂剪贴板」，每一轮循环剪贴板自动换成
-     数据文件的下一行 —— 录制里的 Ctrl+V 每轮粘出来的内容就不一样了。
-  4. 需要更强的控制？在「脚本」页写 Rhai 脚本（语法类似 JavaScript）。
-     先把录制保存进宏库，再在脚本里驱动它。
+    rules_hint: "规则在直接回放（回放按钮）时生效，无需写代码。Encore 会识别录制里的复制/粘贴组合键（Ctrl/Cmd+C/X/V）和标记，按顺序触发匹配的规则。",
+    add_rule: "+ 添加规则",
+    sample_rules: "添加示例规则（默认停用）",
+    rule_when: "当",
+    rule_do: "执行",
+    trig_loop_start: "每轮循环开始",
+    trig_marker: "到达标记",
+    trig_after_copy: "复制之后 (Ctrl/Cmd+C/X)",
+    trig_before_paste: "粘贴之前 (Ctrl/Cmd+V)",
+    marker_name_hint: "标记名（留空 = 任意标记）",
+    act_transform: "变换剪贴板",
+    act_clip_line: "剪贴板 = 数据文件当前行",
+    act_clip_text: "剪贴板 = 固定文本",
+    act_type_text: "输入固定文本",
+    act_type_col: "输入数据行的某一列",
+    act_wait: "等待",
+    act_script_fn: "调用脚本函数",
+    op_replace: "替换",
+    op_regex: "正则替换",
+    op_prefix: "加前缀",
+    op_suffix: "加后缀",
+    op_trim: "去首尾空白",
+    op_upper: "转大写",
+    op_lower: "转小写",
+    add_op: "+ 添加步骤",
+    from_hint: "查找…",
+    to_hint: "替换为…",
+    pattern_hint: "正则表达式…",
+    text_hint: "文本…",
+    sep_label: "分隔符",
+    col_label: "第几列",
+    ms_label: "毫秒",
+    fn_hint: "在「脚本」页定义 fn 函数名() { … }",
+    uses_data_note: "使用顶部设置的数据文件",
+    data_needed_err: "有规则（或剪贴板喂送）需要数据文件 — 请先在顶部设置数据文件路径",
+    avail_markers: "缓冲区中的标记：",
+    no_rules_yet: "还没有规则。点「+ 添加规则」试试。例如：当【复制之后】执行【变换剪贴板：替换 A → B】— 回放时粘贴出来的内容就被改写了。",
+    theme_light: "浅色",
+    theme_dark: "深色",
+    install_demos: "安装演示宏",
+    empty_hint: "缓冲区是空的。\n\n按 F7 把你的操作做一遍即可录制，\n或从左侧宏库载入 demo-* 演示宏。",
+    help_text: r#"快速上手（不用写代码）
+  1. 按 F7，把要自动化的操作做一遍。途中随时按 F9 插入标记
+     （m1、m2…）。再按 F7 停止。
+  2. 在「事件列表」检查录制内容：删掉误操作、压缩鼠标轨迹。
+  3. 设好速度/循环次数，点「回放」。任何时候按 F8 都会立即停止。
+  4. 批量作业：勾选顶部「按行喂剪贴板」— 每轮循环剪贴板自动换成
+     数据文件的下一行，录制里的 Ctrl+V 每轮粘的内容就不一样。
+  5. 「自动化」页：配置规则，如「复制之后 → 变换剪贴板（替换/正则/
+     前后缀/大小写）」，回放中途改写复制到的文本；或在标记处逐列
+     输入 CSV 字段 — 全部用鼠标点选完成。
+
+演示宏
+  宏库自带纯键盘演示宏（任何机器都能直接回放）：demo-typing、
+  demo-copy-paste、demo-duplicate-line。试试：在编辑器里选中一段
+  文字，添加规则「复制之后 → 变换剪贴板：转大写」，再回放
+  demo-copy-paste，看看粘出来的结果。
 
 全局快捷键
-  F7  开始/停止录制        F9  录制中插入标记
-  F8  紧急停止 —— 中止录制、回放和脚本
+  F7  开始/停止录制        F9   录制中插入标记
+  F8  紧急停止（一切）     F10  空闲时拾取鼠标坐标到剪贴板
 
-脚本 API（完整文档见仓库里的 SCRIPTING.md）
-  play(name)                 重放某个宏（"@rec" = 当前缓冲区）
-  rewind(name)               重置 play_to 的播放光标
-  play_to(name, "m1"|"end")  播放到某标记（含）后返回，中间可插入你的逻辑
-  set_clipboard(s) / get_clipboard() / paste() / type_text(s)
-  press("ctrl+shift+a")  key_down/key_up("k")
-  click(x, y[, "right"])  double_click(x, y)  move_mouse(x, y)
-  mouse_down/mouse_up("left")  wheel([dx,] dy)
-  sleep(ms)  set_speed(x)  log(v)  print(v)
-  read_lines(path)  read_file(path)  write_file(path, s)  run_cmd(s)
-  macros()  markers(name)
+脚本（完整文档见 SCRIPTING.md）
+  play(name)  rewind(name)  play_to(name, "m1"|"end")  （"@rec"=缓冲区）
+  set_clipboard(s)  get_clipboard()  paste()  type_text(s)
+  press("ctrl+shift+a")  key_down/key_up("k")  click(x, y[, "right"])
+  double_click(x, y)  move_mouse(x, y)  mouse_down/mouse_up("left")
+  wheel([dx,] dy)  sleep(ms)  set_speed(x)  log(v)
+  read_lines(p)  read_file(p)  write_file(p, s)  run_cmd(s)
+  regex_replace(text, pattern, rep)  macros()  markers(name)
+  规则可以调用脚本函数：在「脚本」页定义 fn my_fn() { … }，
+  再在规则里选「调用脚本函数」。
 
 注意事项
-  · 回放会注入真实键鼠输入 —— 回放期间别碰键鼠，随时按 F8 急停。
-  · 坐标是屏幕绝对像素：回放时保持与录制时相同的屏幕布局/分辨率。
-  · type_text() 通过「剪贴板+粘贴」实现，支持中文和任意键盘布局，
-    但会覆盖剪贴板内容。
-  · macOS：F7–F9 可能需要按住 Fn，或在设置中开启"将 F1、F2 等用作标准
-    功能键"；首次使用需授予辅助功能权限。
-  · Windows：以管理员运行的目标程序只接受同样以管理员运行的 Encore 注入。"#,
+  · 回放注入真实键鼠输入 — 回放期间手离开键鼠，随时 F8 急停。
+  · 坐标是屏幕绝对像素：回放时保持与录制时相同的屏幕布局。
+  · type_text() 通过「剪贴板+粘贴」实现，支持中文，但会覆盖剪贴板。
+  · macOS：F7–F10 可能需要按住 Fn；首次使用需授予辅助功能权限。
+  · Windows：管理员权限的目标程序需要 Encore 也以管理员运行。"#,
 };
 
 pub fn tr(zh: bool) -> &'static Tr {

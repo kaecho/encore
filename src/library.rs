@@ -120,6 +120,144 @@ fn load_all_in(dir: &Path) -> BTreeMap<String, Macro> {
     out
 }
 
+// ---- built-in demos ----
+//
+// Keyboard-only recordings generated in code, so they replay correctly on any
+// machine (no screen coordinates) and use the platform's copy/paste modifier.
+
+fn demo_mod_key() -> rdev::Key {
+    if cfg!(target_os = "macos") {
+        rdev::Key::MetaLeft
+    } else {
+        rdev::Key::ControlLeft
+    }
+}
+
+struct DemoBuilder {
+    events: Vec<crate::model::RecordedEvent>,
+    t: u64,
+}
+
+impl DemoBuilder {
+    fn new() -> Self {
+        Self {
+            events: Vec::new(),
+            t: 300,
+        }
+    }
+    fn push(&mut self, kind: crate::model::EvKind, advance: u64) {
+        self.events
+            .push(crate::model::RecordedEvent { t_ms: self.t, kind });
+        self.t += advance;
+    }
+    fn down(&mut self, key: rdev::Key) {
+        self.push(crate::model::EvKind::KeyPress { key }, 45);
+    }
+    fn up(&mut self, key: rdev::Key) {
+        self.push(crate::model::EvKind::KeyRelease { key }, 75);
+    }
+    fn tap(&mut self, key: rdev::Key) {
+        self.down(key);
+        self.up(key);
+    }
+    fn marker(&mut self, name: &str) {
+        self.push(
+            crate::model::EvKind::Marker {
+                name: name.to_string(),
+            },
+            300,
+        );
+    }
+    fn build(self, name: &str, notes: &str) -> Macro {
+        Macro {
+            name: name.into(),
+            notes: notes.into(),
+            created_unix: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+            app_version: crate::VERSION.into(),
+            events: self.events,
+        }
+    }
+}
+
+fn demo_macros() -> Vec<Macro> {
+    use rdev::Key;
+    let m = demo_mod_key();
+
+    let mut typing = DemoBuilder::new();
+    for k in [
+        Key::KeyE,
+        Key::KeyN,
+        Key::KeyC,
+        Key::KeyO,
+        Key::KeyR,
+        Key::KeyE,
+    ] {
+        typing.tap(k);
+    }
+    typing.tap(Key::Return);
+
+    let mut copy_paste = DemoBuilder::new();
+    copy_paste.down(m);
+    copy_paste.tap(Key::KeyC);
+    copy_paste.up(m);
+    copy_paste.marker("m1");
+    copy_paste.down(m);
+    copy_paste.tap(Key::KeyV);
+    copy_paste.up(m);
+
+    let mut dup_line = DemoBuilder::new();
+    dup_line.tap(Key::Home);
+    dup_line.down(Key::ShiftLeft);
+    dup_line.tap(Key::End);
+    dup_line.up(Key::ShiftLeft);
+    dup_line.down(m);
+    dup_line.tap(Key::KeyC);
+    dup_line.up(m);
+    dup_line.marker("m1");
+    dup_line.tap(Key::End);
+    dup_line.tap(Key::Return);
+    dup_line.down(m);
+    dup_line.tap(Key::KeyV);
+    dup_line.up(m);
+
+    vec![
+        typing.build(
+            "demo-typing",
+            "Types 'encore' and presses Enter. Keyboard-only, replays on any machine. \
+             输入 encore 并回车；纯键盘演示，任何机器都能直接回放。",
+        ),
+        copy_paste.build(
+            "demo-copy-paste",
+            "Select some text first, then play: copies it (marker m1), pastes it back. \
+             Add an 'After copy -> Transform clipboard' rule to see live rewriting. \
+             先选中一段文本再回放：复制→(m1)→粘贴回去；配合『复制之后→变换剪贴板』规则可看到文本被改写。",
+        ),
+        dup_line.build(
+            "demo-duplicate-line",
+            "Duplicates the current line below the cursor (select-line, copy, marker m1, paste). \
+             With a transform rule the duplicate comes out rewritten. \
+             把光标所在行复制到下一行；配合变换规则，复制出来的行是改写过的。",
+        ),
+    ]
+}
+
+/// Write the built-in demo macros into the library. Returns how many were written.
+pub fn install_demos() -> Result<usize, String> {
+    let demos = demo_macros();
+    for m in &demos {
+        save_macro(m)?;
+    }
+    Ok(demos.len())
+}
+
+/// True on the very first launch (no data dir yet) — used to auto-install demos.
+pub fn is_first_run() -> bool {
+    !data_dir().exists()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
