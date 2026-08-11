@@ -2,8 +2,8 @@
 
 **录一次，重放到下班。** 跨平台、可编程的键鼠宏录制/回放工具，为被批量化、重复化作业困住的打工人而生。
 
-[![CI](https://github.com/emptysuns/encore/actions/workflows/ci.yml/badge.svg)](https://github.com/emptysuns/encore/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/emptysuns/encore)](https://github.com/emptysuns/encore/releases)
+[![CI](https://github.com/kaecho/encore/actions/workflows/ci.yml/badge.svg)](https://github.com/kaecho/encore/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/kaecho/encore)](https://github.com/kaecho/encore/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | 简体中文
@@ -33,7 +33,7 @@
 
 ## 安装
 
-从 [Releases](https://github.com/emptysuns/encore/releases) 下载对应平台压缩包解压即用：
+从 [Releases](https://github.com/kaecho/encore/releases) 下载对应平台压缩包解压即用：
 
 | 平台 | 文件 | 备注 |
 |---|---|---|

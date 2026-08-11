@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 description = "Record once, replay forever — a cross-platform, scriptable keyboard & mouse macro recorder for repetitive work."
 license = "MIT"
-repository = "https://github.com/emptysuns/encore"
+repository = "https://github.com/kaecho/encore"
 readme = "README.md"
 
 [dependencies]

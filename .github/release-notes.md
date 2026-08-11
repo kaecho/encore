@@ -25,4 +25,4 @@ This release makes the replay programmable **without writing any code**, and giv
 - Linux: requires an X11/Xorg session; Wayland cannot do global capture
 - Smoke-tested on Linux; Windows/macOS builds are CI-produced — issues welcome
 
-Full changelog: [CHANGELOG.md](https://github.com/emptysuns/encore/blob/main/CHANGELOG.md)
+Full changelog: [CHANGELOG.md](https://github.com/kaecho/encore/blob/main/CHANGELOG.md)

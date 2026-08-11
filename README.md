@@ -2,8 +2,8 @@
 
 **Record once, replay forever.** A cross-platform, scriptable keyboard and mouse macro recorder for repetitive desktop work.
 
-[![CI](https://github.com/emptysuns/encore/actions/workflows/ci.yml/badge.svg)](https://github.com/emptysuns/encore/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/emptysuns/encore)](https://github.com/emptysuns/encore/releases)
+[![CI](https://github.com/kaecho/encore/actions/workflows/ci.yml/badge.svg)](https://github.com/kaecho/encore/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/kaecho/encore)](https://github.com/kaecho/encore/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 English | [简体中文](README.zh-CN.md)
@@ -33,7 +33,7 @@ Pasting 500 spreadsheet rows into an internal system one by one. Clicking throug
 
 ## Install
 
-Download from [Releases](https://github.com/emptysuns/encore/releases) and unpack:
+Download from [Releases](https://github.com/kaecho/encore/releases) and unpack:
 
 | Platform | File | Note |
 |---|---|---|
