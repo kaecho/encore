@@ -1,6 +1,6 @@
 [package]
 name = "encore"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Record once, replay forever — a cross-platform, scriptable keyboard & mouse macro recorder for repetitive work."
 license = "MIT"
